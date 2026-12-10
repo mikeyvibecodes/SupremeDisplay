@@ -11,8 +11,19 @@ enum Displays {
         guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
         guard CGGetOnlineDisplayList(count, &ids, &count) == .success else { return [] }
-        // Hardware-mirrored secondaries can't be configured on their own.
-        return ids.prefix(Int(count)).filter { CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay }
+        // Hardware-mirrored secondaries can't be configured on their own, and
+        // placeholders aren't real screens.
+        return ids.prefix(Int(count)).filter {
+            CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay
+                && !isPlaceholder(vendor: CGDisplayVendorNumber($0), model: CGDisplayModelNumber($0))
+        }
+    }
+
+    /// macOS adds a stand-in display ("unkn"/"virt") when the last real screen
+    /// goes away, e.g. unplugging the monitor while the MacBook screen is off.
+    /// Counting it as a monitor would keep the MacBook screen off with nothing to see.
+    nonisolated static func isPlaceholder(vendor: UInt32, model: UInt32) -> Bool {
+        vendor == 0x756E_6B6E  // 'unkn'
     }
 
     static func key(of id: CGDirectDisplayID) -> DisplayKey {

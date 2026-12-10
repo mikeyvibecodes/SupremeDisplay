@@ -251,3 +251,10 @@ private func freshSettings(legacy: [String: Any]? = nil) -> Settings {
     let preset = Preset(name: "Movies", mode: sharp100, hdr: true, brightness: 1.25)
     #expect(preset.summary == "2048 × 864 HiDPI · 100 Hz · HDR on · 125%")
 }
+
+@Test func placeholderDisplayIsNotAMonitor() {
+    // Seen when the LG was unplugged with the MacBook screen off: vendor 'unkn', model 'virt'.
+    #expect(Displays.isPlaceholder(vendor: 0x756E_6B6E, model: 0x7669_7274))
+    #expect(!Displays.isPlaceholder(vendor: 0x1E6D, model: 0x5BF7))  // LG
+    #expect(!Displays.isPlaceholder(vendor: 0x610, model: 0xA050))   // Apple built-in
+}
