@@ -22,6 +22,7 @@ First public release, rebuilt from a single-monitor personal tool.
 - Experimental **XDR extra brightness** for MacBook Pro screens.
 - Command line: `list`, `status`, `modes`, `set`, `hdr`, `ddc`, `macbook`, `snapshot`, `login`.
 - Settings from the earlier single-monitor build are imported automatically.
+- Log file at `~/Library/Logs/SupremeDisplay.log`.
 - New app icon and menu-bar icon. Universal build (Apple silicon + Intel).
 
 [1.0.0]: https://github.com/mikeyvibecodes/SupremeDisplay/releases/tag/v1.0.0

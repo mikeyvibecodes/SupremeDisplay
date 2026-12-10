@@ -51,8 +51,11 @@ final class HotKeys {
         for action in Action.allCases {
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: OSType(0x5344_4953), id: action.rawValue)  // 'SDIS'
-            if RegisterEventHotKey(UInt32(action.keyCode), modifiers, id, GetApplicationEventTarget(), 0, &ref) == noErr, let ref {
+            let status = RegisterEventHotKey(UInt32(action.keyCode), modifiers, id, GetApplicationEventTarget(), 0, &ref)
+            if status == noErr, let ref {
                 refs.append(ref)
+            } else {
+                Log.info("shortcut \(action) not available (taken by another app? error \(status))")
             }
         }
     }

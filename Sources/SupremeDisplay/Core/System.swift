@@ -131,9 +131,37 @@ final class Settings {
     }
 }
 
+/// Writes to stderr and, for the app, to ~/Library/Logs/SupremeDisplay.log
+/// (kept under 1 MB; the previous log is kept as SupremeDisplay.old.log).
 enum Log {
+    /// Off for command-line runs, so `status` and friends don't fill the app's log.
+    nonisolated(unsafe) static var toFile = false
+    private static let lock = NSLock()
+    private static let stamp: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f
+    }()
+    static let url = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Logs/SupremeDisplay.log")
+
     static func info(_ message: String) {
-        let line = "[\(ISO8601DateFormatter().string(from: Date()))] \(message)"
-        FileHandle.standardError.write(Data((line + "\n").utf8))
+        let line = "[\(stamp.string(from: Date()))] \(message)\n"
+        FileHandle.standardError.write(Data(line.utf8))
+        guard toFile else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        let fm = FileManager.default
+        if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 1_000_000 {
+            let old = url.deletingLastPathComponent().appendingPathComponent("SupremeDisplay.old.log")
+            try? fm.removeItem(at: old)
+            try? fm.moveItem(at: url, to: old)
+        }
+        if !fm.fileExists(atPath: url.path) { fm.createFile(atPath: url.path, contents: nil) }
+        guard let handle = try? FileHandle(forWritingTo: url) else { return }
+        defer { try? handle.close() }
+        _ = try? handle.seekToEnd()
+        try? handle.write(contentsOf: Data(line.utf8))
     }
 }

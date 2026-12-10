@@ -25,6 +25,7 @@ final class DisplayManager {
     private var observers: [NSObjectProtocol] = []
     private var watchdog: Task<Void, Never>?
     private var pending: Task<Void, Never>?
+    private var lastSyncSummary: String?
 
     init(settings: Settings = .shared) {
         self.settings = settings
@@ -62,7 +63,10 @@ final class DisplayManager {
         ]
         for (nc, name, reason) in sources {
             observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.schedule(reason) }
+                MainActor.assumeIsolated {
+                    self?.watchGammaClosely()
+                    self?.schedule(reason)
+                }
             })
         }
         sync("launch")
@@ -81,6 +85,7 @@ final class DisplayManager {
     func stop() {
         pending?.cancel()
         watchdog?.cancel()
+        closeWatch?.cancel()
         booster.disableAll()
         displays.forEach { $0.forgetGamma() }
         SoftwareBrightness.restoreAll()
@@ -113,6 +118,11 @@ final class DisplayManager {
     func sync(_ reason: String) {
         let ids = Displays.online()
         if let builtInID = ids.first(where: Displays.isBuiltin) { settings.builtInID = builtInID }
+        let summary = ids.map { "\(Displays.name(of: $0)) (\($0))" }.joined(separator: ", ")
+        if summary != lastSyncSummary {
+            Log.info("\(reason): displays now \(summary.isEmpty ? "none" : summary)\(Lid.isClosed ? ", lid closed" : "")")
+            lastSyncSummary = summary
+        }
 
         var next: [DisplayState] = []
         for id in ids {
@@ -129,6 +139,21 @@ final class DisplayManager {
         }
         displays.forEach { $0.enforce(reason) }
         updateBuiltIn(reason)
+        watchGammaClosely()
+    }
+
+    /// macOS resets gamma tables a moment after a display change. Check often
+    /// for a few seconds so dimming doesn't flash back to full brightness.
+    private var closeWatch: Task<Void, Never>?
+    private func watchGammaClosely() {
+        closeWatch?.cancel()
+        closeWatch = Task { [weak self] in
+            for _ in 0..<30 {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+                self?.displays.forEach { $0.maintain() }
+            }
+        }
     }
 
     // MARK: MacBook screen
@@ -137,6 +162,7 @@ final class DisplayManager {
         builtInOff = off
         settings.builtInOff = off
         lastBuiltInAttempt = nil
+        Log.info("MacBook screen setting: \(off ? "turn off" : "keep on")\(Lid.isClosed ? " (lid closed, nothing to do yet)" : "")")
         updateBuiltIn(off ? "turned off by you" : "turned on by you")
     }
 
@@ -181,7 +207,7 @@ final class DisplayManager {
         builtInOff = false
         settings.builtInOff = false
         lastBuiltInAttempt = nil
-        turnBuiltIn(on: true, reason: "shortcut")
+        updateBuiltIn("shortcut")  // turns it on only if it's actually off
     }
 
     // MARK: Brightness keys and shortcuts
@@ -192,6 +218,7 @@ final class DisplayManager {
     func setBrightnessKeys(_ on: Bool) {
         brightnessKeys = on
         settings.brightnessKeys = on
+        Log.info("brightness keys \(on ? "on" : "off")")
         if on, !BrightnessKeys.isTrusted { BrightnessKeys.askForPermission() }
         onKeysChanged?()
     }
@@ -213,14 +240,15 @@ final class DisplayManager {
     func shortcut(_ action: HotKeys.Action) {
         switch action {
         case .brightnessUp, .brightnessDown:
-            if let display = displayUnderMouse() { change(display, up: action == .brightnessUp) }
+            if let display = displayUnderMouse() { change(display, up: action == .brightnessUp, source: "shortcut") }
         case .bringBackBuiltIn:
             bringBackBuiltIn()
         }
     }
 
-    private func change(_ display: DisplayState, up: Bool) {
+    private func change(_ display: DisplayState, up: Bool, source: String = "key") {
         let level = display.step(up: up)
+        Log.info("\(display.name): brightness \(up ? "up" : "down") (\(source)) → \(Int((level * 100).rounded()))%")
         BrightnessHUD.shared.show(name: display.name, level: level, maxLevel: display.maxLevel, on: display.id)
     }
 
@@ -242,6 +270,7 @@ final class DisplayManager {
     func setFontSmoothingOff(_ off: Bool) {
         FontSmoothing.setOff(off)
         fontSmoothingOff = FontSmoothing.isOff
+        Log.info("crisp text \(fontSmoothingOff ? "on" : "off")")
     }
 
     func setLaunchAtLogin(_ on: Bool) {

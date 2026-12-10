@@ -173,7 +173,17 @@ SupremeDisplay shows every mode macOS generates for your display, including the 
 <details>
 <summary><b>"macOS keeps changing it back; paused for a minute"</b></summary>
 
-The display refused the locked setting several times in a row, so the lock backed off to avoid flickering. Pick another size or refresh rate, or click **Re-apply**.
+The display refused the locked setting several times in a row, so the lock backs off for a minute to avoid flickering, then tries again by itself. To retry now, click **Re-apply**.
+</details>
+
+<details>
+<summary><b>Something else is wrong</b></summary>
+
+SupremeDisplay writes what it does to a log file. Attach it to a [bug report](https://github.com/mikeyvibecodes/SupremeDisplay/issues/new/choose):
+
+```sh
+open ~/Library/Logs/SupremeDisplay.log
+```
 </details>
 
 ## Command line

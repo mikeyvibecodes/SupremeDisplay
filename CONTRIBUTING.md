@@ -13,7 +13,7 @@ $SD status
 $SD ddc
 ```
 
-Also include your macOS version and Mac model, and how the monitor is connected (direct cable, hub, adapter).
+Attach `~/Library/Logs/SupremeDisplay.log` too. Also include your macOS version and Mac model, and how the monitor is connected (direct cable, hub, adapter).
 
 ## Making a change
 
@@ -27,11 +27,18 @@ Also include your macOS version and Mac model, and how the monitor is connected 
    ```sh
    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
    ```
-4. Check the UI renders well in light and dark:
+4. Drive the running app end to end (optional). Turn on the test hook, then send commands and watch the log:
+   ```sh
+   defaults write com.mikeyvibecodes.supremedisplay testCommands -bool true   # then relaunch
+   osascript -l JavaScript -e "ObjC.import('Foundation'); \$.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately('com.mikeyvibecodes.supremedisplay.test', 'dump', \$(), true)"
+   tail -f ~/Library/Logs/SupremeDisplay.log
+   ```
+   Commands are listed in [`TestHook.swift`](Sources/SupremeDisplay/App/TestHook.swift) (`size 1920x810`, `level 0.5`, `key up`, `preset save Name`, `lock on`, …). Turn it off afterwards with `defaults delete com.mikeyvibecodes.supremedisplay testCommands`.
+5. Check the UI renders well in light and dark:
    ```sh
    .build/debug/SupremeDisplay snapshot /tmp/panel.png
    ```
-5. Open a pull request saying **what** changed, **why**, and **which displays** you tested on.
+6. Open a pull request saying **what** changed, **why**, and **which displays** you tested on.
 
 ## Ground rules
 

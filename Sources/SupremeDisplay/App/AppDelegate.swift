@@ -14,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if terminateIfAlreadyRunning() { return }
+        Log.toFile = true
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        Log.info("SupremeDisplay \(version) started (macOS \(ProcessInfo.processInfo.operatingSystemVersionString))")
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
@@ -39,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         manager.onKeysChanged = { [weak self] in self?.updateKeys() }
         manager.start()
+        TestHook.install(manager: manager)
         hotKeys.register { [weak self] action in self?.manager.shortcut(action) }
         updateKeys()
     }
@@ -46,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         keys.stop()
         manager.stop()
+        Log.info("quit: screens restored")
     }
 
     /// Starts the brightness-key listener when it's wanted and allowed. Until
@@ -58,14 +63,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if keys.start() {
             manager.updateKeysAllowed()
+            Log.info("brightness keys listening")
             return
         }
+        Log.info("brightness keys waiting for Accessibility permission")
         keysRetry = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
                 guard let self, self.manager.brightnessKeys else { return }
                 if self.keys.start() {
                     self.manager.updateKeysAllowed()
+                    Log.info("Accessibility allowed: brightness keys listening")
                     return
                 }
             }

@@ -137,6 +137,7 @@ final class DisplayState: Identifiable {
         if isBuiltin {
             control = NativeBrightness.isAvailable(id) ? .native : .software
             hardwareLevel = control == .native ? NativeBrightness.get(id) : nil
+            Log.info("\(name): brightness via \(control.label)")
             if apply { applyBrightness() }
             return
         }
@@ -176,7 +177,7 @@ final class DisplayState: Identifiable {
         probeControls()
         applyBrightness()
         guard config.lock else {
-            status = .free
+            if oneShot == nil { status = .free }  // a one-off change finishes on its own
             return
         }
         applyTargets(reason, force: force)
@@ -197,10 +198,31 @@ final class DisplayState: Identifiable {
         }
     }
 
-    /// Applies the saved mode and HDR state now. HDR goes first because it
-    /// changes which colour formats each mode can use.
+    /// Applies the saved mode and HDR state (what the lock keeps).
     private func applyTargets(_ reason: String, force: Bool) {
-        if hdrSupported, let want = config.hdr, hdrEnabled != want {
+        apply(mode: config.mode, hdr: config.hdr, reason: reason, force: force)
+    }
+
+    /// A change the user asked for while not locked, still being worked
+    /// through (HDR first, then the mode after the display settles).
+    private var oneShot: (mode: ModeTarget?, hdr: Bool?)?
+
+    /// Starts a change the user asked for. Locked: the lock's targets (already
+    /// updated by the caller). Not locked: exactly what was asked, nothing else.
+    private func run(mode: ModeTarget?, hdr: Bool?, reason: String) {
+        recentChanges.removeAll()
+        if config.lock {
+            oneShot = nil
+            applyTargets(reason, force: true)
+        } else {
+            oneShot = (mode, hdr)
+            apply(mode: mode, hdr: hdr, reason: reason, force: true)
+        }
+    }
+
+    /// HDR goes first because it changes which colour formats each mode can use.
+    private func apply(mode target: ModeTarget?, hdr: Bool?, reason: String, force: Bool) {
+        if hdrSupported, let want = hdr, hdrEnabled != want {
             guard takeBudget(force: force) else { return }
             let ok = HDR.set(want, on: id)
             note("\(reason): HDR \(want ? "on" : "off")\(ok ? "" : " (failed)")")
@@ -208,15 +230,10 @@ final class DisplayState: Identifiable {
             schedule("check after HDR change", after: .milliseconds(1500))
             return
         }
-        guard let target = config.mode else {
-            status = config.lock ? .locked : .free
-            return
-        }
-        if let current, ModeMatcher.satisfies(current, target: target, in: modes) {
-            status = config.lock ? .locked : .free
-            return
-        }
+        guard let target else { return settle() }
+        if let current, ModeMatcher.satisfies(current, target: target, in: modes) { return settle() }
         guard let best = ModeMatcher.best(for: target, in: modes) else {
+            oneShot = nil
             status = .unavailable("\(target.summary) not offered")
             note("\(reason): \(target.summary) is not offered by macOS")
             return
@@ -224,8 +241,19 @@ final class DisplayState: Identifiable {
         guard takeBudget(force: force) else { return }
         let error = Displays.apply(modeIndex: best.ioModeID, to: id)
         note("\(reason): set \(best.summary)\(error == .success ? "" : " failed (\(error.rawValue))")")
-        status = error == .success ? .applying : .failed("Mode change failed (\(error.rawValue))")
-        schedule("check after mode change", after: .milliseconds(1500))
+        if error == .success {
+            status = .applying
+            schedule("check after mode change", after: .milliseconds(1500))
+        } else {
+            oneShot = nil
+            status = .failed("Mode change failed (\(error.rawValue))")
+        }
+    }
+
+    /// Everything asked for is on screen.
+    private func settle() {
+        oneShot = nil
+        status = config.lock ? .locked : .free
     }
 
     func schedule(_ reason: String, after delay: Duration = .milliseconds(900)) {
@@ -233,7 +261,15 @@ final class DisplayState: Identifiable {
         pending = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, let self else { return }
-            if config.lock { enforce(reason) } else { refresh(); status = .free }
+            if config.lock {
+                enforce(reason)
+            } else if let shot = oneShot {
+                refresh()
+                apply(mode: shot.mode, hdr: shot.hdr, reason: reason, force: false)
+            } else {
+                refresh()
+                status = .free
+            }
         }
     }
 
@@ -241,7 +277,12 @@ final class DisplayState: Identifiable {
         let now = Date()
         recentChanges.removeAll { now.timeIntervalSince($0) > 60 }
         if !force && recentChanges.count >= Self.changeBudget {
+            oneShot = nil
             status = .failed("macOS keeps changing it back; paused for a minute")
+            note("paused: the display rejected the change \(Self.changeBudget) times in a minute")
+            // Try again once the oldest change leaves the one-minute window.
+            let wait = 61 - now.timeIntervalSince(recentChanges.min() ?? now)
+            schedule("pause over", after: .seconds(max(wait, 1)))
             return false
         }
         recentChanges.append(now)
@@ -253,8 +294,7 @@ final class DisplayState: Identifiable {
     func select(_ target: ModeTarget) {
         config.mode = target
         save()
-        recentChanges.removeAll()
-        applyTargets("picked \(target.summary)", force: true)
+        run(mode: target, hdr: nil, reason: "picked \(target.summary)")
     }
 
     func selectSize(_ size: ModeInfo) {
@@ -276,8 +316,7 @@ final class DisplayState: Identifiable {
         guard hdrSupported else { return }
         config.hdr = on
         save()
-        recentChanges.removeAll()
-        applyTargets("HDR switched \(on ? "on" : "off")", force: true)
+        run(mode: nil, hdr: on, reason: "HDR switched \(on ? "on" : "off")")
     }
 
     func setLock(_ on: Bool) {
@@ -289,13 +328,14 @@ final class DisplayState: Identifiable {
         }
         save()
         recentChanges.removeAll()
+        oneShot = nil
+        note(on ? "locked to \(config.mode?.summary ?? "current mode")\(config.hdr.map { $0 ? ", HDR on" : ", HDR off" } ?? "")" : "unlocked")
         enforce(on ? "locked" : "unlocked", force: true)
     }
 
     func reapply() {
-        recentChanges.removeAll()
         refresh()
-        applyTargets("re-apply", force: true)
+        run(mode: config.mode, hdr: config.hdr, reason: "re-apply")
         applyBrightness(forceGamma: true)
     }
 
@@ -343,11 +383,13 @@ final class DisplayState: Identifiable {
         let newMax = SoftwareBrightness.maximum(for: id)
         if abs(newMax - maxLevel) > 0.01 {
             // Headroom came or went (HDR switched): a boost must follow it.
+            Log.info("\(name): brightness headroom \(Int(maxLevel * 100))% → \(Int(newMax * 100))%")
             maxLevel = newMax
             applyBrightness()
             return
         }
         if let gammaGain, !SoftwareBrightness.isApplied(gammaGain, to: id) {
+            Log.info("\(name): macOS reset the gamma table, re-applied \(Int(gammaGain * 100))%")
             SoftwareBrightness.apply(gammaGain, to: id)
         }
     }
@@ -432,13 +474,13 @@ final class DisplayState: Identifiable {
         if let hdr = preset.hdr, hdrSupported { config.hdr = hdr }
         save()
         if let brightness = preset.brightness { setLevel(brightness) }
-        recentChanges.removeAll()
-        applyTargets("preset “\(preset.name)”", force: true)
+        run(mode: preset.mode, hdr: preset.hdr, reason: "preset “\(preset.name)”")
     }
 
     func deletePreset(_ preset: Preset) {
         config.presets.removeAll { $0.id == preset.id }
         save()
+        note("Deleted preset “\(preset.name)”")
     }
 
     /// True when the display currently looks like this preset.

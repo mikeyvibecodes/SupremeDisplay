@@ -49,6 +49,14 @@ enum SoftwareBrightness {
         return abs(r[last] - expected[last]) < 0.01 && abs(r[mid] - expected[mid]) < 0.01
     }
 
+    /// The brightest output the current gamma table allows (1 = normal), in linear light.
+    static func peak(of id: CGDirectDisplayID) -> Double {
+        var r = [CGGammaValue](repeating: 0, count: tableSize), g = r, b = r
+        var count: UInt32 = 0
+        guard CGGetDisplayTransferByTable(id, UInt32(tableSize), &r, &g, &b, &count) == .success, count > 1 else { return 1 }
+        return pow(Double(r[Int(count) - 1]), 2.2)
+    }
+
     /// Restores every display's ColorSync table (macOS has no per-display call).
     static func restoreAll() { CGDisplayRestoreColorSyncSettings() }
 }
@@ -63,6 +71,7 @@ final class EDRBooster {
     private var windows: [CGDirectDisplayID: NSWindow] = [:]
 
     func isActive(on id: CGDirectDisplayID) -> Bool { windows[id] != nil }
+    var activeCount: Int { windows.count }
 
     func enable(on id: CGDirectDisplayID) {
         guard windows[id] == nil, let screen = Displays.screen(for: id), let device = MTLCreateSystemDefaultDevice() else { return }
