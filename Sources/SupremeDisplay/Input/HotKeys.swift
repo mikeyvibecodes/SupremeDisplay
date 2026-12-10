@@ -5,19 +5,19 @@ import Foundation
 /// they're the safety net when the brightness keys aren't set up:
 ///
 /// - ⌃⌥⌘↑ / ⌃⌥⌘↓: brightness up / down on the display under the mouse
-/// - ⌃⌥⌘B: bring back the MacBook screen
+/// - ⌃⌥⌘B: turn the MacBook screen off / back on
 @MainActor
 final class HotKeys {
     enum Action: UInt32, CaseIterable {
         case brightnessUp = 1
         case brightnessDown = 2
-        case bringBackBuiltIn = 3
+        case toggleBuiltIn = 3
 
         var keyCode: Int {
             switch self {
             case .brightnessUp: kVK_UpArrow
             case .brightnessDown: kVK_DownArrow
-            case .bringBackBuiltIn: kVK_ANSI_B
+            case .toggleBuiltIn: kVK_ANSI_B
             }
         }
 
@@ -25,7 +25,7 @@ final class HotKeys {
             switch self {
             case .brightnessUp: "⌃⌥⌘↑"
             case .brightnessDown: "⌃⌥⌘↓"
-            case .bringBackBuiltIn: "⌃⌥⌘B"
+            case .toggleBuiltIn: "⌃⌥⌘B"
             }
         }
     }

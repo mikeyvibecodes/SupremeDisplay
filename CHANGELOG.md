@@ -15,7 +15,7 @@ First public release, rebuilt from a single-monitor personal tool.
 - **Brightness** per display through DDC, the MacBook backlight, or software dimming.
 - **Dim to black** (0%) and **extra brightness** above 100% using HDR headroom.
 - **Brightness keys** control the screen under the mouse, with an on-screen indicator.
-- **Shortcuts**: ⌃⌥⌘↑/↓ brightness, ⌃⌥⌘B brings back the MacBook screen.
+- **Shortcuts**: ⌃⌥⌘↑/↓ brightness, ⌃⌥⌘B turns the MacBook screen off and back on.
 - **Turn off the MacBook screen** without closing the lid, with safety rules (comes back on unplug, quit, or shortcut).
 - **Monitor controls** over DDC: contrast, volume, mute, input switching.
 - **Presets** per display.

@@ -38,7 +38,7 @@ enum TestHook {
             dump(manager)
             return
         case "macbook": manager.setBuiltInOff(!on)
-        case "bringback": manager.shortcut(.bringBackBuiltIn)
+        case "toggle": manager.shortcut(.toggleBuiltIn)
         case "shortcut": manager.shortcut(arg == "up" ? .brightnessUp : .brightnessDown)
         case "key":
             // A brightness key press + release, as the event tap delivers it.

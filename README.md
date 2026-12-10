@@ -98,7 +98,7 @@ Click the icon in the menu bar (a monitor with a sparkle). If you have more than
 |---|---|
 | **Brightness keys** (F1/F2, or 🔅🔆) | Change the brightness of the screen under the mouse. Needs the [permission](#3-allow-the-brightness-keys-optional). |
 | **⌃ ⌥ ⌘ ↑** / **⌃ ⌥ ⌘ ↓** | Brightness up/down on the screen under the mouse. **Always works**, no permission needed, including on the MacBook screen. |
-| **⌃ ⌥ ⌘ B** | **Brings the MacBook screen back** if it's switched off. |
+| **⌃ ⌥ ⌘ B** | **Turns the MacBook screen off**, press again to **bring it back**. Turning off needs a monitor connected. |
 
 ---
 
@@ -113,7 +113,7 @@ It's designed so you can never end up without a screen:
 | Only allowed while another display is connected | ✅ |
 | Comes back **automatically when you unplug** the last monitor | ✅ |
 | Comes back when you **quit** SupremeDisplay | ✅ |
-| **⌃⌥⌘B** brings it back any time | ✅ |
+| **⌃⌥⌘B** brings it back any time (same key turns it off) | ✅ |
 | A closed lid is left alone | ✅ |
 
 > Using [BringHere](https://github.com/mikeyvibecodes/BringHere) to keep apps off the MacBook screen? This switch does it at the source.

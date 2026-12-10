@@ -344,7 +344,7 @@ private struct MacBookCard: View {
         if !BuiltInScreen.isAvailable { return "Not supported on this macOS" }
         if manager.externals.isEmpty { return "Connect a monitor first" }
         if manager.builtInIsOff { return "Off. Comes back when you unplug the monitor, quit, or press ⌃⌥⌘B" }
-        return "Like unplugging it: windows move to your monitor. Comes back when you unplug the monitor"
+        return "Like unplugging it: windows move to your monitor. Shortcut ⌃⌥⌘B turns it off and on"
     }
 }
 

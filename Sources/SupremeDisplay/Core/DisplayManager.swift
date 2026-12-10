@@ -202,7 +202,18 @@ final class DisplayManager {
         schedule("MacBook screen \(on ? "on" : "off")", after: .milliseconds(1200))
     }
 
-    /// Turns the MacBook screen back on right away (shortcut ⌃⌥⌘B, and quitting).
+    /// ⌃⌥⌘B: MacBook screen off ↔ on. Turning it off needs another display
+    /// connected; turning it back on always works.
+    func toggleBuiltIn() {
+        if builtInIsOff || !canTurnOffBuiltIn || Lid.isClosed {
+            bringBackBuiltIn()
+        } else {
+            Log.info("shortcut: turn off MacBook screen")
+            setBuiltInOff(true)
+        }
+    }
+
+    /// Turns the MacBook screen back on right away.
     func bringBackBuiltIn() {
         builtInOff = false
         settings.builtInOff = false
@@ -241,8 +252,8 @@ final class DisplayManager {
         switch action {
         case .brightnessUp, .brightnessDown:
             if let display = displayUnderMouse() { change(display, up: action == .brightnessUp, source: "shortcut") }
-        case .bringBackBuiltIn:
-            bringBackBuiltIn()
+        case .toggleBuiltIn:
+            toggleBuiltIn()
         }
     }
 
