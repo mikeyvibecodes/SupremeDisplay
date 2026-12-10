@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let manager = DisplayManager()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self?.manager.handleBrightnessKey(up: up, isDown: isDown) ?? false
     }
     private var keysRetry: Task<Void, Never>?
+    private var outsideClicks: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if terminateIfAlreadyRunning() { return }
@@ -27,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = item
 
         popover.behavior = .transient
+        popover.delegate = self
         popover.animates = false
         // Track the panel's size: sections appear after launch (e.g. once the
         // DDC probe finishes), and a fixed popover would clip.
@@ -85,9 +87,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             popover.performClose(sender)
         } else {
             manager.refreshAll()
+            // A menu-bar app isn't active, so macOS can miss "clicked outside".
+            // Activating it and watching clicks in other apps makes closing reliable.
+            NSApp.activate()
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
+            outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+                MainActor.assumeIsolated { self?.popover.performClose(nil) }
+            }
         }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
+        outsideClicks = nil
     }
 
     private func terminateIfAlreadyRunning() -> Bool {
