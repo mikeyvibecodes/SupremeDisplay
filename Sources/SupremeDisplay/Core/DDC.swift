@@ -6,6 +6,7 @@ import IOKit
 enum VCP: UInt8, Sendable, CaseIterable {
     case brightness = 0x10
     case contrast = 0x12
+    case inputSource = 0x60
     case volume = 0x62
     case mute = 0x8D
 }
@@ -39,27 +40,41 @@ enum DDCPacket {
         let current = UInt16(b[8]) << 8 | UInt16(b[9])
         return maximum > 0 ? (current, maximum) : nil
     }
+
+    /// Vendor, product and serial from an EDID block (bytes 8–15).
+    static func identity(fromEDID edid: [UInt8]) -> DisplayKey? {
+        guard edid.count >= 16 else { return nil }
+        let vendor = UInt32(edid[8]) << 8 | UInt32(edid[9])
+        let model = UInt32(edid[10]) | UInt32(edid[11]) << 8
+        let serial = UInt32(edid[12]) | UInt32(edid[13]) << 8 | UInt32(edid[14]) << 16 | UInt32(edid[15]) << 24
+        return DisplayKey(vendor: vendor, model: model, serial: serial)
+    }
 }
 
 /// DDC/CI over the Apple Silicon display pipe. All I/O runs on one serial
 /// queue: the bus is slow (~50 ms per read) and must not be interleaved.
 final class DDCChannel: @unchecked Sendable {
     private let service: IOAVService
-    private let queue = DispatchQueue(label: "SupremeDisplay.ddc", qos: .userInitiated)
+    private let queue: DispatchQueue
     private static let chipAddress: UInt32 = 0x37
     private static let dataAddress: UInt32 = 0x51
 
-    private init(service: IOAVService) { self.service = service }
+    private init(service: IOAVService, label: String) {
+        self.service = service
+        queue = DispatchQueue(label: "SupremeDisplay.ddc.\(label)", qos: .userInitiated)
+    }
 
-    /// The AV service for the external display whose EDID matches `key`, or
-    /// the only external one when EDIDs can't be read.
+    /// The AV service for the external display `key`: exact EDID match first,
+    /// then same make and model, then the only external one when EDIDs can't be read.
     static func forDisplay(_ key: DisplayKey) -> DDCChannel? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("DCPAVServiceProxy"), &iterator) == KERN_SUCCESS else {
             return nil
         }
         defer { IOObjectRelease(iterator) }
-        var fallback: IOAVService?
+        var sameModel: IOAVService?
+        var unknown: [IOAVService] = []
+        var externals = 0
         var entry = IOIteratorNext(iterator)
         while entry != 0 {
             defer {
@@ -69,15 +84,18 @@ final class DDCChannel: @unchecked Sendable {
             let location = IORegistryEntryCreateCFProperty(entry, "Location" as CFString, kCFAllocatorDefault, 0)?
                 .takeRetainedValue() as? String
             guard location == "External", let service = IOAVServiceCreateWithService(kCFAllocatorDefault, entry) else { continue }
-            if let edid = SDAVServiceCopyEDID(service) as Data?, edid.count >= 12 {
-                let vendor = UInt32(edid[8]) << 8 | UInt32(edid[9])
-                let model = UInt32(edid[10]) | UInt32(edid[11]) << 8
-                if vendor == key.vendor && model == key.model { return DDCChannel(service: service) }
-            } else if fallback == nil {
-                fallback = service
+            externals += 1
+            if let edid = SDAVServiceCopyEDID(service) as Data?, let found = DDCPacket.identity(fromEDID: [UInt8](edid)) {
+                if found == key { return DDCChannel(service: service, label: key.storageKey) }
+                if found.sameModel(as: key), sameModel == nil { sameModel = service }
+            } else {
+                unknown.append(service)
             }
         }
-        return fallback.map(DDCChannel.init)
+        if let sameModel { return DDCChannel(service: sameModel, label: key.storageKey) }
+        // Without EDIDs we can only be sure when there's a single external display.
+        if externals == 1, let only = unknown.first { return DDCChannel(service: only, label: key.storageKey) }
+        return nil
     }
 
     func read(_ code: VCP) async -> (current: UInt16, maximum: UInt16)? {

@@ -9,7 +9,7 @@ let package = Package(
     ],
     targets: [
         // Declarations for the private macOS display APIs (IOAVService DDC,
-        // CGVirtualDisplay, SkyLight HDR) plus tiny C/ObjC helpers around them.
+        // CGS modes, display enable, SkyLight HDR, DisplayServices) plus tiny C/ObjC helpers around them.
         .target(
             name: "CDisplayPrivate",
             linkerSettings: [
@@ -23,6 +23,9 @@ let package = Package(
             dependencies: ["CDisplayPrivate"],
             linkerSettings: [
                 .linkedFramework("AppKit"),
+                .linkedFramework("Carbon"),
+                .linkedFramework("Metal"),
+                .linkedFramework("QuartzCore"),
                 .linkedFramework("ServiceManagement"),
             ]
         ),

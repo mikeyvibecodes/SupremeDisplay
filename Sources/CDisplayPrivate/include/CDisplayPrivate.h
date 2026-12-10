@@ -1,9 +1,9 @@
 // Private macOS display APIs used by SupremeDisplay.
 //
 // None of these are public SDK API. They are the same entry points used by
-// BetterDisplay, MonitorControl and m1ddc. SkyLight symbols are resolved with
-// dlsym so a missing symbol on a future macOS degrades to "unavailable"
-// instead of a launch crash.
+// BetterDisplay, MonitorControl, Lunar and m1ddc. Everything except the
+// IOAVService and CGS mode calls is resolved with dlsym, so a symbol missing
+// on a future macOS degrades to "unavailable" instead of a launch crash.
 
 #ifndef CDISPLAYPRIVATE_H
 #define CDISPLAYPRIVATE_H
@@ -28,10 +28,9 @@ CF_RETURNS_RETAINED CFDataRef _Nullable SDAVServiceCopyEDID(IOAVServiceRef servi
 
 // MARK: - CGS display modes (CoreGraphics)
 //
-// The public CGDisplayCopyAllDisplayModes hides scaled HiDPI modes that
-// macOS generates but flags as not-for-UI. For the LG that includes
-// 2048×864 HiDPI (4096×1728 backing). The CGS list exposes every mode by
-// index, and CGSConfigureDisplayMode can select any of them.
+// The public CGDisplayCopyAllDisplayModes hides scaled HiDPI modes that macOS
+// generates but flags as not-for-UI (often the sharpest ones). The CGS list
+// exposes every mode by index, and CGSConfigureDisplayMode can select any.
 
 /// One CGS mode description (0xD4 bytes).
 typedef struct {
@@ -55,13 +54,29 @@ int32_t SDCurrentModeIndex(CGDirectDisplayID display);
 /// Switches one display to CGS mode `index`. Returns a CGError (0 = success).
 int32_t SDApplyModeIndex(CGDirectDisplayID display, int32_t index, BOOL permanently);
 
-// MARK: - SkyLight HDR (dlsym; all return NO / non-zero when unavailable)
+// MARK: - Turning a display off and on (CGSConfigureDisplayEnabled)
+
+/// YES when this macOS offers the call.
+BOOL SDDisplayEnableAvailable(void);
+/// Disables or re-enables a display, like unplugging it. `scope` is a
+/// CGConfigureOption (0 = for this app only, 1 = for the session).
+/// Returns a CGError (0 = success).
+int32_t SDSetDisplayEnabled(CGDirectDisplayID display, BOOL enabled, int32_t scope);
+
+// MARK: - SkyLight HDR (all return NO / non-zero when unavailable)
 
 BOOL SDHDRAvailable(void);
 BOOL SDDisplaySupportsHDR(CGDirectDisplayID display);
 BOOL SDDisplayIsHDREnabled(CGDirectDisplayID display);
 /// Returns 0 (kCGErrorSuccess) on success.
 int32_t SDDisplaySetHDREnabled(CGDirectDisplayID display, BOOL enabled);
+
+// MARK: - DisplayServices (built-in panel brightness)
+
+BOOL SDNativeBrightnessAvailable(CGDirectDisplayID display);
+/// 0...1, or a negative value on error.
+float SDNativeBrightness(CGDirectDisplayID display);
+BOOL SDSetNativeBrightness(CGDirectDisplayID display, float value);
 
 NS_ASSUME_NONNULL_END
 

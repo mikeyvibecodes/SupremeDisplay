@@ -3,16 +3,21 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let controller = DisplayController()
+    let manager = DisplayManager()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
+    private let hotKeys = HotKeys()
+    private lazy var keys = BrightnessKeys { [weak self] up, isDown in
+        self?.manager.handleBrightnessKey(up: up, isDown: isDown) ?? false
+    }
+    private var keysRetry: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if terminateIfAlreadyRunning() { return }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "display", accessibilityDescription: "SupremeDisplay")
+            button.image = MenuBarIcon.image
             button.action = #selector(togglePopover(_:))
             button.target = self
         }
@@ -20,9 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         popover.behavior = .transient
         popover.animates = false
-        // Track the panel's size: sections grow after launch (e.g. once the
-        // DDC probe finishes), and a fixed popover would clip the top.
-        let hosting = NSHostingController(rootView: PanelView(controller: controller))
+        // Track the panel's size: sections appear after launch (e.g. once the
+        // DDC probe finishes), and a fixed popover would clip.
+        let hosting = NSHostingController(rootView: PanelView(manager: manager))
         hosting.sizingOptions = [.preferredContentSize]
         popover.contentViewController = hosting
 
@@ -31,18 +36,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings.firstRunDone = true
             LoginItem.set(true)
         }
-        controller.start()
+
+        manager.onKeysChanged = { [weak self] in self?.updateKeys() }
+        manager.start()
+        hotKeys.register { [weak self] action in self?.manager.shortcut(action) }
+        updateKeys()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        controller.stop()
+        keys.stop()
+        manager.stop()
+    }
+
+    /// Starts the brightness-key listener when it's wanted and allowed. Until
+    /// permission is granted, checks every few seconds so it starts by itself.
+    private func updateKeys() {
+        keysRetry?.cancel()
+        guard manager.brightnessKeys else {
+            keys.stop()
+            return
+        }
+        if keys.start() {
+            manager.updateKeysAllowed()
+            return
+        }
+        keysRetry = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                guard let self, self.manager.brightnessKeys else { return }
+                if self.keys.start() {
+                    self.manager.updateKeysAllowed()
+                    return
+                }
+            }
+        }
     }
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         if popover.isShown {
             popover.performClose(sender)
         } else {
-            controller.refresh()
+            manager.refreshAll()
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }
@@ -55,5 +89,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !others.isEmpty else { return false }
         NSApp.terminate(nil)
         return true
+    }
+}
+
+/// The menu-bar icon: a monitor with a small sparkle (sharpness), drawn as a
+/// template so it adapts to light and dark menu bars.
+enum MenuBarIcon {
+    static var image: NSImage {
+        let image = NSImage(size: NSSize(width: 20, height: 18), flipped: true) { _ in
+            NSColor.black.set()
+            let screen = NSBezierPath(roundedRect: NSRect(x: 1.2, y: 2.2, width: 17.6, height: 10.6), xRadius: 2, yRadius: 2)
+            screen.lineWidth = 1.4
+            screen.stroke()
+            let stand = NSBezierPath()
+            stand.move(to: NSPoint(x: 10, y: 12.8)); stand.line(to: NSPoint(x: 10, y: 15))
+            stand.move(to: NSPoint(x: 6.5, y: 15.6)); stand.line(to: NSPoint(x: 13.5, y: 15.6))
+            stand.lineWidth = 1.4
+            stand.lineCapStyle = .round
+            stand.stroke()
+            // four-point sparkle in the screen
+            let c = NSPoint(x: 10, y: 7.5), r: CGFloat = 3.4, w: CGFloat = 0.9
+            let star = NSBezierPath()
+            star.move(to: NSPoint(x: c.x, y: c.y - r))
+            star.line(to: NSPoint(x: c.x + w, y: c.y - w)); star.line(to: NSPoint(x: c.x + r, y: c.y))
+            star.line(to: NSPoint(x: c.x + w, y: c.y + w)); star.line(to: NSPoint(x: c.x, y: c.y + r))
+            star.line(to: NSPoint(x: c.x - w, y: c.y + w)); star.line(to: NSPoint(x: c.x - r, y: c.y))
+            star.line(to: NSPoint(x: c.x - w, y: c.y - w)); star.close()
+            star.fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "SupremeDisplay"
+        return image
     }
 }
