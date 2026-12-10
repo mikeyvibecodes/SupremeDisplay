@@ -3,6 +3,11 @@
 All notable changes to SupremeDisplay are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-10
+
+### Fixed
+- The MacBook screen now comes back when you unplug the monitor while it's switched off. macOS adds a placeholder display at that moment, which was mistaken for a monitor.
+
 ## [1.0.0] - 2026-12-10
 
 First public release, rebuilt from a single-monitor personal tool.
@@ -25,4 +30,5 @@ First public release, rebuilt from a single-monitor personal tool.
 - Log file at `~/Library/Logs/SupremeDisplay.log`.
 - New app icon and menu-bar icon. Universal build (Apple silicon + Intel).
 
+[1.0.1]: https://github.com/mikeyvibecodes/SupremeDisplay/releases/tag/v1.0.1
 [1.0.0]: https://github.com/mikeyvibecodes/SupremeDisplay/releases/tag/v1.0.0
