@@ -17,12 +17,15 @@ fi
 
 APP=build/SupremeDisplay.app
 echo "→ Compiling (${ARCHS[*]})"
-swift build -c release "${ARCHS[@]}" 2>&1 | grep -vE "x86_64 architecture is deprecated" | tail -1
-BIN=$(swift build -c release "${ARCHS[@]}" --show-bin-path)/SupremeDisplay
+# Keep the builder's folder paths (and so their username) out of the app.
+PRIVACY=(-Xswiftc -file-prefix-map -Xswiftc "$PWD=." -Xcc "-ffile-prefix-map=$PWD=.")
+swift build -c release "${ARCHS[@]}" "${PRIVACY[@]}" 2>&1 | grep -vE "x86_64 architecture is deprecated" | tail -1
+BIN=$(swift build -c release "${ARCHS[@]}" "${PRIVACY[@]}" --show-bin-path)/SupremeDisplay
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/SupremeDisplay"
+strip -S -x "$APP/Contents/MacOS/SupremeDisplay"  # debug symbols also hold build paths
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
 if [[ ! -f build/AppIcon.icns || scripts/make-icon.swift -nt build/AppIcon.icns ]]; then
