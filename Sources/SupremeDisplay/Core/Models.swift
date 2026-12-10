@@ -25,6 +25,8 @@ struct ModeInfo: Hashable, Sendable, Identifiable {
     var refreshRate: Double
     var ioModeID: Int32
     var isUsable: Bool
+    /// macOS's "Default for display" size.
+    var isDefault = false
 
     var id: Int32 { ioModeID }
     var isHiDPI: Bool { pixelWidth > width }

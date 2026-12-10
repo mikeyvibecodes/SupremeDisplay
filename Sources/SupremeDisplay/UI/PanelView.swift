@@ -136,6 +136,14 @@ private struct DisplayCard: View {
         let sharp = sizes.filter(\.isHiDPI)
         let standard = sizes.filter { !$0.isHiDPI }
         return Menu {
+            if let def = display.defaultSize {
+                Button {
+                    display.selectSize(def)
+                } label: {
+                    Text("\(display.isAtDefaultSize ? "✓ " : "")Default for display · \(def.sizeLabel)")
+                }
+                Divider()
+            }
             if !sharp.isEmpty {
                 Section("Sharp (rendered at 2×)") {
                     ForEach(sharp) { size in sizeButton(size) }
@@ -147,7 +155,7 @@ private struct DisplayCard: View {
                 }
             }
         } label: {
-            Text(display.current.map { "\($0.sizeLabel)\($0.isHiDPI ? "  ✦" : "")" } ?? "Choose…")
+            Text(display.current.map { "\(display.isAtDefaultSize ? "Default · " : "")\($0.sizeLabel)\($0.isHiDPI ? "  ✦" : "")" } ?? "Choose…")
                 .monospacedDigit()
         }
         .menuStyle(.button)
@@ -159,7 +167,7 @@ private struct DisplayCard: View {
         return Button {
             display.selectSize(size)
         } label: {
-            Text("\(isCurrent ? "✓ " : "")\(size.sizeLabel)")
+            Text("\(isCurrent ? "✓ " : "")\(size.sizeLabel)\(display.isDefault(size) ? "  (Default)" : "")")
         }
     }
 }

@@ -61,6 +61,7 @@ enum Displays {
 
     /// CGS mode flag bit 0: the mode can drive the desktop.
     private static let usableFlag: UInt32 = 0x1
+    private static let defaultFlag: UInt32 = 0x4  // kDisplayModeDefaultFlag
 
     static func info(_ d: SDModeDescription, index: Int32) -> ModeInfo {
         let density = max(Double(d.density), 1)
@@ -69,7 +70,8 @@ enum Displays {
             pixelWidth: Int((Double(d.width) * density).rounded()),
             pixelHeight: Int((Double(d.height) * density).rounded()),
             refreshRate: Double(d.refreshRate), ioModeID: index,
-            isUsable: d.flags & usableFlag != 0
+            isUsable: d.flags & usableFlag != 0,
+            isDefault: d.flags & defaultFlag != 0
         )
     }
 

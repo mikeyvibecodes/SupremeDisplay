@@ -113,6 +113,10 @@ final class DisplayState: Identifiable {
     var canBoost: Bool { maxLevel > 1.01 }
     var currentTarget: ModeTarget? { current.map(ModeTarget.init) }
     var sizes: [ModeInfo] { ModeMatcher.sizes(in: modes) }
+    /// macOS's "Default for display" size.
+    var defaultSize: ModeInfo? { modes.first { $0.isDefault && $0.isUsable } }
+    func isDefault(_ size: ModeInfo) -> Bool { defaultSize.map { ModeTarget($0).sameSize(as: size) } ?? false }
+    var isAtDefaultSize: Bool { current.map(isDefault) ?? false }
     var refreshRates: [Double] { currentTarget.map { ModeMatcher.refreshRates(for: $0, in: modes) } ?? [] }
 
     /// True when this size is the sharpest way to show it (rendered at 2× and scaled down).

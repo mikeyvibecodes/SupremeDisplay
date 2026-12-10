@@ -32,7 +32,7 @@ enum CLI {
             for size in d.sizes {
                 let rates = ModeMatcher.refreshRates(for: ModeTarget(size), in: d.modes).map { "\(Int($0))" }
                 let mark = d.current.map { ModeTarget($0).sameSize(as: size) } == true ? "*" : " "
-                print("\(mark) \(size.sizeLabel)\(size.isHiDPI ? " HiDPI" : "")  [\(size.backingLabel)]  \(rates.joined(separator: "/")) Hz")
+                print("\(mark) \(size.sizeLabel)\(size.isHiDPI ? " HiDPI" : "")  [\(size.backingLabel)]  \(rates.joined(separator: "/")) Hz\(d.isDefault(size) ? "  (default)" : "")")
             }
 
         case "set":
