@@ -473,7 +473,8 @@ private struct StatusPill: View {
     }
 }
 
-/// A slider with a live percentage. The part above `boostFrom` is tinted orange.
+/// A slider with a live percentage. Above `boostFrom` it's tinted orange, and
+/// it snaps to exactly `boostFrom` (100 %) when dragged close to it.
 private struct LevelSlider: View {
     let symbol: String
     let value: Double
@@ -482,16 +483,27 @@ private struct LevelSlider: View {
     let onChange: (Double) -> Void
     @State private var local: Double?
 
+    /// Colour follows the number shown, so "100%" is never orange.
+    private func isBoost(_ v: Double) -> Bool {
+        guard let boostFrom else { return false }
+        return (v * 100).rounded() > (boostFrom * 100).rounded()
+    }
+
+    private func snapped(_ v: Double) -> Double {
+        guard let boostFrom, abs(v - boostFrom) < 0.02 else { return v }
+        return boostFrom
+    }
+
     var body: some View {
         let shown = local ?? value
         HStack(spacing: 8) {
             Image(systemName: symbol).frame(width: 18).foregroundStyle(.secondary)
-            Slider(value: Binding(get: { shown }, set: { local = $0; onChange($0) }), in: range)
+            Slider(value: Binding(get: { shown }, set: { let v = snapped($0); local = v; onChange(v) }), in: range)
                 .controlSize(.small)
-                .tint(boostFrom.map { shown > $0 } == true ? .orange : .accentColor)
+                .tint(isBoost(shown) ? .orange : .accentColor)
             Text("\(Int((shown * 100).rounded()))%")
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(boostFrom.map { shown > $0 } == true ? .orange : .secondary)
+                .foregroundStyle(isBoost(shown) ? .orange : .secondary)
                 .frame(width: 38, alignment: .trailing)
         }
         .onChange(of: value) { local = nil }
