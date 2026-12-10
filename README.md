@@ -78,7 +78,7 @@ Click the icon in the menu bar (a monitor with a sparkle). If you have more than
 
 | Section | What it does |
 |---|---|
-| **Size** | Every size macOS offers. The **Sharp** group is rendered at 2× and looks crispest. ✦ marks a sharp size. |
+| **Size** | Every size macOS offers. **Default for display** (top of the list) goes back to the size your Mac shipped with. The **Sharp** group is rendered at 2× and looks crispest. ✦ marks a sharp size. |
 | **Refresh** | Refresh rates available at that size. |
 | **HDR** | Turns HDR on or off (displays that support it). |
 | **Keep it this way** | Locks size, refresh and HDR. The top-right badge says **Locked** when everything matches. |
